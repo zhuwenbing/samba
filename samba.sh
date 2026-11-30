@@ -38,8 +38,8 @@ charmap() { local chars="$1" file=/etc/samba/smb.conf
 #   section) section of config file
 #   option) raw option
 # Return: line added to smb.conf (replaces existing line with same key)
-generic() { local section="$1" key="$(sed 's| *=.*||' <<< $2)" \
-            value="$(sed 's|[^=]*= *||' <<< $2)" file=/etc/samba/smb.conf
+generic() { local section="${1:-}" key="$(sed 's| *=.*||' <<< "${2:-}")" \
+            value="$(sed 's|[^=]*= *||' <<< "${2:-}")" file=/etc/samba/smb.conf
     if sed -n '/^\['"$section"'\]/,/^\[/p' $file | grep -qE '^;*\s*'"$key"; then
         sed -i '/^\['"$1"'\]/,/^\[/s|^;*\s*\('"$key"' = \).*|   \1'"$value"'|' \
                     "$file"
@@ -157,7 +157,7 @@ smb() { local file=/etc/samba/smb.conf
 #   group) for user
 #   gid) for group
 # Return: user added to container
-user() { local name="$1" passwd="$2" id="${3:-""}" group="${4:-""}" \
+user() { local name="${1:-}" passwd="${2:-}" id="${3:-""}" group="${4:-""}" \
                 gid="${5:-""}"
     [[ "$group" ]] && { grep -q "^$group:" /etc/group ||
                 addgroup ${gid:+--gid $gid }"$group"; }
@@ -245,15 +245,15 @@ while getopts ":hc:G:g:i:nprs:Su:Ww:I:" opt; do
     case "$opt" in
         h) usage ;;
         c) charmap "$OPTARG" ;;
-        G) eval generic $(sed 's/^/"/; s/$/"/; s/;/" "/g' <<< $OPTARG) ;;
+        G) IFS=';' read -r -a _args <<< "$OPTARG"; generic "${_args[@]}" ;;
         g) global "$OPTARG" ;;
         i) import "$OPTARG" ;;
         n) NMBD="true" ;;
         p) PERMISSIONS="true" ;;
         r) recycle ;;
-        s) eval share $(sed 's/^/"/; s/$/"/; s/;/" "/g' <<< $OPTARG) ;;
+        s) IFS=';' read -r -a _args <<< "$OPTARG"; share "${_args[@]}" ;;
         S) smb ;;
-        u) eval user $(sed 's/^/"/; s/$/"/; s/;/" "/g' <<< $OPTARG) ;;
+        u) IFS=';' read -r -a _args <<< "$OPTARG"; user "${_args[@]}" ;;
         w) workgroup "$OPTARG" ;;
         W) widelinks ;;
         I) include "$OPTARG" ;;
@@ -265,7 +265,8 @@ shift $(( OPTIND - 1 ))
 
 [[ "${CHARMAP:-""}" ]] && charmap "$CHARMAP"
 while read i; do
-    eval generic $(sed 's/^/"/; s/$/"/; s/;/" "/g' <<< $i)
+    IFS=';' read -r -a _args <<< "$i"
+    generic "${_args[@]}"
 done < <(env | awk '/^GENERIC[0-9=_]/ {sub (/^[^=]*=/, "", $0); print}')
 while read i; do
     global "$i"
@@ -273,11 +274,13 @@ done < <(env | awk '/^GLOBAL[0-9=_]/ {sub (/^[^=]*=/, "", $0); print}')
 [[ "${IMPORT:-""}" ]] && import "$IMPORT"
 [[ "${RECYCLE:-""}" ]] && recycle
 while read i; do
-    eval share $(sed 's/^/"/; s/$/"/; s/;/" "/g' <<< $i)
+    IFS=';' read -r -a _args <<< "$i"
+    share "${_args[@]}"
 done < <(env | awk '/^SHARE[0-9=_]/ {sub (/^[^=]*=/, "", $0); print}')
 [[ "${SMB:-""}" ]] && smb
 while read i; do
-    eval user $(sed 's/^/"/; s/$/"/; s/;/" "/g' <<< $i)
+    IFS=';' read -r -a _args <<< "$i"
+    user "${_args[@]}"
 done < <(env | awk '/^USER[0-9=_]/ {sub (/^[^=]*=/, "", $0); print}')
 [[ "${WORKGROUP:-""}" ]] && workgroup "$WORKGROUP"
 [[ "${WIDELINKS:-""}" ]] && widelinks

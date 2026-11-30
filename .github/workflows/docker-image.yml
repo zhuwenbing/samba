@@ -7,6 +7,7 @@ on:
 
 env:
   BASE_IMAGE: alpine
+  ALPINE_VERSION: "3.21"
   DOCKER_REPOSITORY: ${{ secrets.DOCKER_USERNAME }}
   IMAGE_NAME: samba
 
@@ -20,7 +21,7 @@ jobs:
         id: run
         uses: lucacome/docker-image-update-checker@v3.1.3
         with:
-          base-image: library/${{ env.BASE_IMAGE }}:latest
+          base-image: library/${{ env.BASE_IMAGE }}:${{ env.ALPINE_VERSION }}
           image: ${{ env.DOCKER_REPOSITORY }}/${{ env.IMAGE_NAME }}:${{ env.BASE_IMAGE }}
         continue-on-error: true
         if: github.event_name == 'schedule'
@@ -71,6 +72,7 @@ jobs:
           file: ./Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           platforms: linux/amd64,linux/arm64
+          build-args: ALPINE_VERSION=${{ env.ALPINE_VERSION }}
           tags: ${{ steps.prepare.outputs.tags }}
 
       - name: Clear
