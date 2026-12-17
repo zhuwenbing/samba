@@ -59,8 +59,10 @@ COPY samba.sh /usr/bin/
 
 EXPOSE 137/udp 138/udp 139 445
 
-HEALTHCHECK --interval=60s --timeout=15s \
-            CMD smbclient -L \\localhost -U % -m SMB3
+# 只确认 smbd 在运行且状态库可读；不用 smbclient -L（它会回落 SMB1 做工作组枚举，
+# 容器内通常要空等 20 秒以上，必然超过 healthcheck 超时被判 unhealthy）
+HEALTHCHECK --interval=60s --timeout=10s --start-period=30s --retries=3 \
+            CMD smbstatus -b >/dev/null 2>&1
 
 VOLUME ["/etc/samba", "/var/cache/samba", "/var/lib/samba", "/var/log/samba",\
             "/run/samba"]
